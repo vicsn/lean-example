@@ -22,6 +22,865 @@ set_option maxRecDepth 2048
 
 namespace examples
 
+/-- [examples::dh::arith::P]
+    Source: 'examples/src/dh/arith.rs', lines 16:0-16:33
+    Visibility: public -/
+@[global_simps, irreducible] def dh.arith.P : Std.U64 := 4294967291#u64
+
+/-- [examples::dh::arith::G]
+    Source: 'examples/src/dh/arith.rs', lines 19:0-19:21
+    Visibility: public -/
+@[global_simps, irreducible] def dh.arith.G : Std.U64 := 2#u64
+
+/-- [examples::dh::arith::mul_mod]:
+    Source: 'examples/src/dh/arith.rs', lines 22:0-24:1 -/
+def dh.arith.mul_mod (x : Std.U64) (y : Std.U64) : RustM Std.U64 := do
+  let i ← x * y
+  i % dh.arith.P
+
+/-- [examples::dh::arith::pow_mod]: loop 0:
+    Source: 'examples/src/dh/arith.rs', lines 31:4-37:5
+    Visibility: public -/
+@[rust_loop]
+def dh.arith.pow_mod_loop
+  (result : Std.U64) (square : Std.U64) (e : Std.U32) : RustM Std.U64 := do
+  if e > 0#u32
+  then
+    let i ← e % 2#u32
+    let result1 ←
+      if i = 1#u32
+      then dh.arith.mul_mod result square
+      else ok result
+    let square1 ← dh.arith.mul_mod square square
+    let e1 ← e / 2#u32
+    dh.arith.pow_mod_loop result1 square1 e1
+  else ok result
+partial_fixpoint
+
+/-- [examples::dh::arith::pow_mod]:
+    Source: 'examples/src/dh/arith.rs', lines 27:0-39:1
+    Visibility: public -/
+def dh.arith.pow_mod (base : Std.U64) (exp : Std.U32) : RustM Std.U64 := do
+  let square ← base % dh.arith.P
+  dh.arith.pow_mod_loop 1#u64 square exp
+
+/-- [examples::dh::arith::public_key]:
+    Source: 'examples/src/dh/arith.rs', lines 42:0-44:1
+    Visibility: public -/
+def dh.arith.public_key (secret : Std.U32) : RustM Std.U64 := do
+  dh.arith.pow_mod dh.arith.G secret
+
+/-- [examples::dh::arith::shared_key]:
+    Source: 'examples/src/dh/arith.rs', lines 47:0-49:1
+    Visibility: public -/
+def dh.arith.shared_key
+  (peer : Std.U64) (secret : Std.U32) : RustM Std.U64 := do
+  dh.arith.pow_mod peer secret
+
+/-- [examples::dh::arith::discrete_log]: loop 0:
+    Source: 'examples/src/dh/arith.rs', lines 54:4-63:1
+    Visibility: public -/
+@[rust_loop]
+def dh.arith.discrete_log_loop
+  (target : Std.U64) (x : Std.U32) : RustM (Option Std.U32) := do
+  let i ← dh.arith.public_key x
+  if i = target
+  then ok (some x)
+  else
+    if x = core.num.U32.MAX
+    then ok none
+    else let x1 ← x + 1#u32
+         dh.arith.discrete_log_loop target x1
+partial_fixpoint
+
+/-- [examples::dh::arith::discrete_log]:
+    Source: 'examples/src/dh/arith.rs', lines 52:0-63:1
+    Visibility: public -/
+@[reducible]
+def dh.arith.discrete_log (target : Std.U64) : RustM (Option Std.U32) := do
+  dh.arith.discrete_log_loop target 0#u32
+
+/-- [examples::dh::arith::eavesdrop]:
+    Source: 'examples/src/dh/arith.rs', lines 67:0-72:1
+    Visibility: public -/
+def dh.arith.eavesdrop
+  (alice_public : Std.U64) (bob_public : Std.U64) :
+  RustM (Option Std.U64)
+  := do
+  let o ← dh.arith.discrete_log alice_public
+  match o with
+  | none => ok none
+  | some x => let i ← dh.arith.shared_key bob_public x
+              ok (some i)
+
+/-- [examples::dh::arith::key_recovery]:
+    Source: 'examples/src/dh/arith.rs', lines 77:0-82:1
+    Visibility: public -/
+def dh.arith.key_recovery (a : Std.U32) (b : Std.U32) : RustM Bool := do
+  let i ← dh.arith.public_key a
+  let i1 ← dh.arith.public_key b
+  let o ← dh.arith.eavesdrop i i1
+  match o with
+  | none => ok false
+  | some k => let i2 ← dh.arith.shared_key i1 a
+              ok (k = i2)
+
+/-- [examples::dh::arith::agreement]:
+    Source: 'examples/src/dh/arith.rs', lines 87:0-89:1
+    Visibility: public -/
+def dh.arith.agreement (a : Std.U32) (b : Std.U32) : RustM Bool := do
+  let i ← dh.arith.public_key b
+  let i1 ← dh.arith.shared_key i a
+  let i2 ← dh.arith.public_key a
+  let i3 ← dh.arith.shared_key i2 b
+  ok (i1 = i3)
+
+/-- [examples::dh::symbolic::A]
+    Source: 'examples/src/dh/symbolic.rs', lines 19:0-19:20
+    Visibility: public -/
+@[global_simps, irreducible] def dh.symbolic.A : Std.U8 := 0#u8
+
+/-- [examples::dh::symbolic::B]
+    Source: 'examples/src/dh/symbolic.rs', lines 21:0-21:20
+    Visibility: public -/
+@[global_simps, irreducible] def dh.symbolic.B : Std.U8 := 1#u8
+
+/-- [examples::dh::symbolic::MESSAGE]
+    Source: 'examples/src/dh/symbolic.rs', lines 23:0-23:26
+    Visibility: public -/
+@[global_simps, irreducible] def dh.symbolic.MESSAGE : Std.U8 := 2#u8
+
+/-- [examples::dh::symbolic::{impl core::clone::Clone for examples::dh::symbolic::Term}::clone]:
+    Source: 'examples/src/dh/symbolic.rs', lines 26:9-26:14
+    Visibility: public -/
+def dh.symbolic.Term.Insts.CoreCloneClone.clone
+  (self : dh.symbolic.Term) : RustM dh.symbolic.Term := do
+  match self with
+  | dh.symbolic.Term.Name __self_0 =>
+    let i ← lift (core.clone.impls.CloneU8.clone __self_0)
+    ok (dh.symbolic.Term.Name i)
+  | dh.symbolic.Term.Generator => ok dh.symbolic.Term.Generator
+  | dh.symbolic.Term.Exp __self_0 __self_1 =>
+    let t ← dh.symbolic.Term.Insts.CoreCloneClone.clone __self_0
+    let i ← lift (core.clone.impls.CloneU8.clone __self_1)
+    ok (dh.symbolic.Term.Exp t i)
+  | dh.symbolic.Term.Pair __self_0 __self_1 =>
+    let t ← dh.symbolic.Term.Insts.CoreCloneClone.clone __self_0
+    let t1 ← dh.symbolic.Term.Insts.CoreCloneClone.clone __self_1
+    ok (dh.symbolic.Term.Pair t t1)
+  | dh.symbolic.Term.Enc __self_0 __self_1 =>
+    let t ← dh.symbolic.Term.Insts.CoreCloneClone.clone __self_0
+    let t1 ← dh.symbolic.Term.Insts.CoreCloneClone.clone __self_1
+    ok (dh.symbolic.Term.Enc t t1)
+partial_fixpoint
+
+/-- Trait implementation: [examples::dh::symbolic::{impl core::clone::Clone for examples::dh::symbolic::Term}]
+    Source: 'examples/src/dh/symbolic.rs', lines 26:9-26:14 -/
+@[reducible]
+def dh.symbolic.Term.Insts.CoreCloneClone : core.clone.Clone dh.symbolic.Term
+  := {
+  clone := dh.symbolic.Term.Insts.CoreCloneClone.clone
+}
+
+/-- [examples::dh::symbolic::{impl core::cmp::PartialEq<examples::dh::symbolic::Term> for examples::dh::symbolic::Term}::eq]:
+    Source: 'examples/src/dh/symbolic.rs', lines 42:4-51:5
+    Visibility: public -/
+def dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq
+  (self : dh.symbolic.Term) (other : dh.symbolic.Term) : RustM Bool := do
+  match self with
+  | dh.symbolic.Term.Name x =>
+    match other with
+    | dh.symbolic.Term.Name y => ok (x = y)
+    | dh.symbolic.Term.Generator => ok false
+    | dh.symbolic.Term.Exp _ _ => ok false
+    | dh.symbolic.Term.Pair _ _ => ok false
+    | dh.symbolic.Term.Enc _ _ => ok false
+  | dh.symbolic.Term.Generator =>
+    match other with
+    | dh.symbolic.Term.Name _ => ok false
+    | dh.symbolic.Term.Generator => ok true
+    | dh.symbolic.Term.Exp _ _ => ok false
+    | dh.symbolic.Term.Pair _ _ => ok false
+    | dh.symbolic.Term.Enc _ _ => ok false
+  | dh.symbolic.Term.Exp t x =>
+    match other with
+    | dh.symbolic.Term.Name _ => ok false
+    | dh.symbolic.Term.Generator => ok false
+    | dh.symbolic.Term.Exp u y =>
+      if x = y
+      then dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq t u
+      else ok false
+    | dh.symbolic.Term.Pair _ _ => ok false
+    | dh.symbolic.Term.Enc _ _ => ok false
+  | dh.symbolic.Term.Pair a b =>
+    match other with
+    | dh.symbolic.Term.Name _ => ok false
+    | dh.symbolic.Term.Generator => ok false
+    | dh.symbolic.Term.Exp _ _ => ok false
+    | dh.symbolic.Term.Pair c d =>
+      let b1 ← dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq a c
+      if b1
+      then dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq b d
+      else ok false
+    | dh.symbolic.Term.Enc _ _ => ok false
+  | dh.symbolic.Term.Enc a b =>
+    match other with
+    | dh.symbolic.Term.Name _ => ok false
+    | dh.symbolic.Term.Generator => ok false
+    | dh.symbolic.Term.Exp _ _ => ok false
+    | dh.symbolic.Term.Pair _ _ => ok false
+    | dh.symbolic.Term.Enc c d =>
+      let b1 ← dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq a c
+      if b1
+      then dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq b d
+      else ok false
+partial_fixpoint
+
+/-- Trait implementation: [examples::dh::symbolic::{impl core::cmp::PartialEq<examples::dh::symbolic::Term> for examples::dh::symbolic::Term}]
+    Source: 'examples/src/dh/symbolic.rs', lines 41:0-52:1 -/
+@[reducible]
+impl_def dh.symbolic.Term.Insts.CoreCmpPartialEqTerm : core.cmp.PartialEq
+  dh.symbolic.Term dh.symbolic.Term := {
+  eq := dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    dh.symbolic.Term.Insts.CoreCmpPartialEqTerm
+}
+
+/-- [examples::dh::symbolic::exp]:
+    Source: 'examples/src/dh/symbolic.rs', lines 55:0-66:1
+    Visibility: public -/
+def dh.symbolic.exp
+  (t : dh.symbolic.Term) (x : Std.U8) : RustM dh.symbolic.Term := do
+  match t with
+  | dh.symbolic.Term.Name _ =>
+    let t1 ← dh.symbolic.Term.Insts.CoreCloneClone.clone t
+    ok (dh.symbolic.Term.Exp t1 x)
+  | dh.symbolic.Term.Generator =>
+    let t1 ←
+      dh.symbolic.Term.Insts.CoreCloneClone.clone dh.symbolic.Term.Generator
+    ok (dh.symbolic.Term.Exp t1 x)
+  | dh.symbolic.Term.Exp base y =>
+    if x < y
+    then let t1 ← dh.symbolic.exp base x
+         ok (dh.symbolic.Term.Exp t1 y)
+    else
+      let t1 ← dh.symbolic.Term.Insts.CoreCloneClone.clone t
+      ok (dh.symbolic.Term.Exp t1 x)
+  | dh.symbolic.Term.Pair _ _ =>
+    let t1 ← dh.symbolic.Term.Insts.CoreCloneClone.clone t
+    ok (dh.symbolic.Term.Exp t1 x)
+  | dh.symbolic.Term.Enc _ _ =>
+    let t1 ← dh.symbolic.Term.Insts.CoreCloneClone.clone t
+    ok (dh.symbolic.Term.Exp t1 x)
+partial_fixpoint
+
+/-- [examples::dh::symbolic::session_key]:
+    Source: 'examples/src/dh/symbolic.rs', lines 69:0-71:1
+    Visibility: public -/
+def dh.symbolic.session_key
+  (peer : dh.symbolic.Term) (secret : Std.U8) : RustM dh.symbolic.Term := do
+  dh.symbolic.exp peer secret
+
+/-- [examples::dh::symbolic::transcript]:
+    Source: 'examples/src/dh/symbolic.rs', lines 74:0-84:1
+    Visibility: public -/
+def dh.symbolic.transcript : RustM (alloc.vec.Vec dh.symbolic.Term) := do
+  let alice_share ← dh.symbolic.exp dh.symbolic.Term.Generator dh.symbolic.A
+  let bob_share ← dh.symbolic.exp dh.symbolic.Term.Generator dh.symbolic.B
+  let key ← dh.symbolic.session_key bob_share dh.symbolic.A
+  let view ←
+    alloc.vec.Vec.push (alloc.vec.Vec.new dh.symbolic.Term) alice_share
+  let view1 ← alloc.vec.Vec.push view bob_share
+  alloc.vec.Vec.push view1 (dh.symbolic.Term.Enc (dh.symbolic.Term.Name
+    dh.symbolic.MESSAGE) key)
+
+/-- [examples::dh::symbolic::derive]:
+    Source: 'examples/src/dh/symbolic.rs', lines 107:0-169:1
+    Visibility: public -/
+def dh.symbolic.derive
+  (view : Slice dh.symbolic.Term) (recipe : dh.symbolic.Recipe) :
+  RustM (Option dh.symbolic.Term)
+  := do
+  match recipe with
+  | dh.symbolic.Recipe.Observe i =>
+    let i1 := Slice.len view
+    if i < i1
+    then
+      let t ← Slice.index_usize view i
+      let t1 ← dh.symbolic.Term.Insts.CoreCloneClone.clone t
+      ok (some t1)
+    else ok none
+  | dh.symbolic.Recipe.Name n =>
+    if n = dh.symbolic.A
+    then ok none
+    else
+      if n = dh.symbolic.B
+      then ok none
+      else
+        if n = dh.symbolic.MESSAGE
+        then ok none
+        else ok (some (dh.symbolic.Term.Name n))
+  | dh.symbolic.Recipe.Generator => ok (some dh.symbolic.Term.Generator)
+  | dh.symbolic.Recipe.Pair l r =>
+    let o ← dh.symbolic.derive view l
+    match o with
+    | none => ok none
+    | some l1 =>
+      let o1 ← dh.symbolic.derive view r
+      match o1 with
+      | none => ok none
+      | some r1 => ok (some (dh.symbolic.Term.Pair l1 r1))
+  | dh.symbolic.Recipe.First p =>
+    let o ← dh.symbolic.derive view p
+    match o with
+    | none => ok none
+    | some t =>
+      match t with
+      | dh.symbolic.Term.Name _ => ok none
+      | dh.symbolic.Term.Generator => ok none
+      | dh.symbolic.Term.Exp _ _ => ok none
+      | dh.symbolic.Term.Pair l _ => ok (some l)
+      | dh.symbolic.Term.Enc _ _ => ok none
+  | dh.symbolic.Recipe.Second p =>
+    let o ← dh.symbolic.derive view p
+    match o with
+    | none => ok none
+    | some t =>
+      match t with
+      | dh.symbolic.Term.Name _ => ok none
+      | dh.symbolic.Term.Generator => ok none
+      | dh.symbolic.Term.Exp _ _ => ok none
+      | dh.symbolic.Term.Pair _ r => ok (some r)
+      | dh.symbolic.Term.Enc _ _ => ok none
+  | dh.symbolic.Recipe.Encrypt m k =>
+    let o ← dh.symbolic.derive view m
+    match o with
+    | none => ok none
+    | some m1 =>
+      let o1 ← dh.symbolic.derive view k
+      match o1 with
+      | none => ok none
+      | some k1 => ok (some (dh.symbolic.Term.Enc m1 k1))
+  | dh.symbolic.Recipe.Decrypt c k =>
+    let o ← dh.symbolic.derive view c
+    match o with
+    | none => ok none
+    | some t =>
+      match t with
+      | dh.symbolic.Term.Name _ => ok none
+      | dh.symbolic.Term.Generator => ok none
+      | dh.symbolic.Term.Exp _ _ => ok none
+      | dh.symbolic.Term.Pair _ _ => ok none
+      | dh.symbolic.Term.Enc m key =>
+        let o1 ← dh.symbolic.derive view k
+        match o1 with
+        | none => ok none
+        | some k1 =>
+          let b ← dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq key k1
+          if b
+          then ok (some m)
+          else ok none
+  | dh.symbolic.Recipe.Exp t x =>
+    let o ← dh.symbolic.derive view t
+    match o with
+    | none => ok none
+    | some t1 =>
+      let o1 ← dh.symbolic.derive view x
+      match o1 with
+      | none => ok none
+      | some t2 =>
+        match t2 with
+        | dh.symbolic.Term.Name x1 =>
+          let t3 ← dh.symbolic.exp t1 x1
+          ok (some t3)
+        | dh.symbolic.Term.Generator => ok none
+        | dh.symbolic.Term.Exp _ _ => ok none
+        | dh.symbolic.Term.Pair _ _ => ok none
+        | dh.symbolic.Term.Enc _ _ => ok none
+partial_fixpoint
+
+/-- [examples::dh::symbolic::secrecy]:
+    Source: 'examples/src/dh/symbolic.rs', lines 173:0-179:1
+    Visibility: public -/
+def dh.symbolic.secrecy (recipe : dh.symbolic.Recipe) : RustM Bool := do
+  let t ← dh.symbolic.exp dh.symbolic.Term.Generator dh.symbolic.B
+  let key ← dh.symbolic.session_key t dh.symbolic.A
+  let v ← dh.symbolic.transcript
+  let s := alloc.vec.Vec.deref v
+  let o ← dh.symbolic.derive s recipe
+  match o with
+  | none => ok true
+  | some t1 =>
+    let b ←
+      dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq t1 (dh.symbolic.Term.Name
+        dh.symbolic.MESSAGE)
+    if b
+    then ok false
+    else
+      let b1 ← dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq t1 key
+      ok (¬ b1)
+
+/-- [examples::dh::symbolic::bob_receives]:
+    Source: 'examples/src/dh/symbolic.rs', lines 182:0-195:1
+    Visibility: public -/
+def dh.symbolic.bob_receives : RustM (Option dh.symbolic.Term) := do
+  let view ← dh.symbolic.transcript
+  let t ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      dh.symbolic.Term) view 0#usize
+  let key ← dh.symbolic.session_key t dh.symbolic.B
+  let t1 ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      dh.symbolic.Term) view 2#usize
+  match t1 with
+  | dh.symbolic.Term.Name _ => ok none
+  | dh.symbolic.Term.Generator => ok none
+  | dh.symbolic.Term.Exp _ _ => ok none
+  | dh.symbolic.Term.Pair _ _ => ok none
+  | dh.symbolic.Term.Enc m k =>
+    let b ← dh.symbolic.Term.Insts.CoreCmpPartialEqTerm.eq k key
+    if b
+    then let t2 ← dh.symbolic.Term.Insts.CoreCloneClone.clone m
+         ok (some t2)
+    else ok none
+
+/-- [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::Step}::clone]:
+    Source: 'examples/src/dh/temporal.rs', lines 19:9-19:14
+    Visibility: public -/
+def dh.temporal.Step.Insts.CoreCloneClone.clone
+  (self : dh.temporal.Step) : RustM dh.temporal.Step := do
+  ok self
+
+/-- Trait implementation: [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::Step}]
+    Source: 'examples/src/dh/temporal.rs', lines 19:9-19:14 -/
+@[reducible]
+def dh.temporal.Step.Insts.CoreCloneClone : core.clone.Clone dh.temporal.Step
+  := {
+  clone := dh.temporal.Step.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [examples::dh::temporal::{impl core::marker::Copy for examples::dh::temporal::Step}]
+    Source: 'examples/src/dh/temporal.rs', lines 19:16-19:20 -/
+@[reducible]
+def dh.temporal.Step.Insts.CoreMarkerCopy : core.marker.Copy dh.temporal.Step
+  := {
+  cloneInst := dh.temporal.Step.Insts.CoreCloneClone
+}
+
+/-- [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::State}::clone]:
+    Source: 'examples/src/dh/temporal.rs', lines 34:9-34:14
+    Visibility: public -/
+def dh.temporal.State.Insts.CoreCloneClone.clone
+  (self : dh.temporal.State) : RustM dh.temporal.State := do
+  ok self
+
+/-- Trait implementation: [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::State}]
+    Source: 'examples/src/dh/temporal.rs', lines 34:9-34:14 -/
+@[reducible]
+def dh.temporal.State.Insts.CoreCloneClone : core.clone.Clone dh.temporal.State
+  := {
+  clone := dh.temporal.State.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [examples::dh::temporal::{impl core::marker::Copy for examples::dh::temporal::State}]
+    Source: 'examples/src/dh/temporal.rs', lines 34:16-34:20 -/
+@[reducible]
+def dh.temporal.State.Insts.CoreMarkerCopy : core.marker.Copy dh.temporal.State
+  := {
+  cloneInst := dh.temporal.State.Insts.CoreCloneClone
+}
+
+/-- [examples::dh::temporal::initial]:
+    Source: 'examples/src/dh/temporal.rs', lines 43:0-51:1 -/
+def dh.temporal.initial : RustM dh.temporal.State := do
+  ok
+    {
+      to_bob := none,
+      to_alice := none,
+      alice_key := none,
+      bob_key := none,
+      attacker_key := none
+    }
+
+/-- [examples::dh::temporal::step]:
+    Source: 'examples/src/dh/temporal.rs', lines 53:0-85:1 -/
+def dh.temporal.step
+  (s : dh.temporal.State) (a : Std.U32) (b : Std.U32)
+  (action : dh.temporal.Step) :
+  RustM dh.temporal.State
+  := do
+  match action with
+  | dh.temporal.Step.AliceSend =>
+    match s.to_bob with
+    | none => let i ← dh.arith.public_key a
+              ok { s with to_bob := (some i) }
+    | some _ => ok s
+  | dh.temporal.Step.BobRespond =>
+    match s.to_bob with
+    | none => ok s
+    | some m =>
+      match s.bob_key with
+      | none =>
+        let i ← dh.arith.public_key b
+        let i1 ← dh.arith.shared_key m b
+        ok { s with to_alice := (some i), bob_key := (some i1) }
+      | some _ => ok s
+  | dh.temporal.Step.AliceFinish =>
+    match s.to_alice with
+    | none => ok s
+    | some m =>
+      match s.alice_key with
+      | none =>
+        let i ← dh.arith.shared_key m a
+        ok { s with alice_key := (some i) }
+      | some _ => ok s
+  | dh.temporal.Step.Eavesdrop =>
+    match s.to_bob with
+    | none => ok s
+    | some x =>
+      match s.to_alice with
+      | none => ok s
+      | some y =>
+        match s.attacker_key with
+        | none =>
+          let o ← dh.arith.eavesdrop x y
+          ok { s with attacker_key := o }
+        | some _ => ok s
+
+/-- [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::Run}::clone]:
+    Source: 'examples/src/dh/temporal.rs', lines 89:9-89:14
+    Visibility: public -/
+def dh.temporal.Run.Insts.CoreCloneClone.clone
+  (self : dh.temporal.Run) : RustM dh.temporal.Run := do
+  ok self
+
+/-- Trait implementation: [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::Run}]
+    Source: 'examples/src/dh/temporal.rs', lines 89:9-89:14 -/
+@[reducible]
+def dh.temporal.Run.Insts.CoreCloneClone : core.clone.Clone dh.temporal.Run
+  := {
+  clone := dh.temporal.Run.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [examples::dh::temporal::{impl core::marker::Copy for examples::dh::temporal::Run}]
+    Source: 'examples/src/dh/temporal.rs', lines 89:16-89:20 -/
+@[reducible]
+def dh.temporal.Run.Insts.CoreMarkerCopy : core.marker.Copy dh.temporal.Run
+  := {
+  cloneInst := dh.temporal.Run.Insts.CoreCloneClone
+}
+
+/-- [examples::dh::temporal::state]: loop 0:
+    Source: 'examples/src/dh/temporal.rs', lines 99:4-102:5 -/
+@[rust_loop]
+def dh.temporal.state_loop
+  (run : dh.temporal.Run) (schedule : Slice dh.temporal.Step) (i : Std.Usize)
+  (s : dh.temporal.State) (j : Std.Usize) :
+  RustM dh.temporal.State
+  := do
+  if j < i
+  then
+    let i1 := Slice.len schedule
+    if j < i1
+    then
+      let s1 ← Slice.index_usize schedule j
+      let s2 ← dh.temporal.step s run.a run.b s1
+      let j1 ← j + 1#usize
+      dh.temporal.state_loop run schedule i s2 j1
+    else ok s
+  else ok s
+partial_fixpoint
+
+/-- [examples::dh::temporal::state]:
+    Source: 'examples/src/dh/temporal.rs', lines 96:0-104:1 -/
+def dh.temporal.state
+  (run : dh.temporal.Run) (schedule : Slice dh.temporal.Step) (i : Std.Usize) :
+  RustM dh.temporal.State
+  := do
+  let s ← dh.temporal.initial
+  dh.temporal.state_loop run schedule i s 0#usize
+
+/-- [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::Atom}::clone]:
+    Source: 'examples/src/dh/temporal.rs', lines 107:9-107:14
+    Visibility: public -/
+def dh.temporal.Atom.Insts.CoreCloneClone.clone
+  (self : dh.temporal.Atom) : RustM dh.temporal.Atom := do
+  match self with
+  | dh.temporal.Atom.AliceDone => ok dh.temporal.Atom.AliceDone
+  | dh.temporal.Atom.BobDone => ok dh.temporal.Atom.BobDone
+  | dh.temporal.Atom.KeysAgree => ok dh.temporal.Atom.KeysAgree
+  | dh.temporal.Atom.AttackerHasKey => ok dh.temporal.Atom.AttackerHasKey
+  | dh.temporal.Atom.KeyLeaked => ok dh.temporal.Atom.KeyLeaked
+
+/-- Trait implementation: [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::Atom}]
+    Source: 'examples/src/dh/temporal.rs', lines 107:9-107:14 -/
+@[reducible]
+def dh.temporal.Atom.Insts.CoreCloneClone : core.clone.Clone dh.temporal.Atom
+  := {
+  clone := dh.temporal.Atom.Insts.CoreCloneClone.clone
+}
+
+/-- [examples::dh::temporal::observe]:
+    Source: 'examples/src/dh/temporal.rs', lines 120:0-143:1 -/
+def dh.temporal.observe
+  (s : dh.temporal.State) (atom : dh.temporal.Atom) : RustM Bool := do
+  match atom with
+  | dh.temporal.Atom.AliceDone =>
+    match s.alice_key with
+    | none => ok false
+    | some _ => ok true
+  | dh.temporal.Atom.BobDone =>
+    match s.bob_key with
+    | none => ok false
+    | some _ => ok true
+  | dh.temporal.Atom.KeysAgree =>
+    match s.alice_key with
+    | none => ok false
+    | some x => match s.bob_key with
+                | none => ok false
+                | some y => ok (x = y)
+  | dh.temporal.Atom.AttackerHasKey =>
+    match s.attacker_key with
+    | none => ok false
+    | some _ => ok true
+  | dh.temporal.Atom.KeyLeaked =>
+    match s.attacker_key with
+    | none => ok false
+    | some x => match s.bob_key with
+                | none => ok false
+                | some y => ok (x = y)
+
+/-- [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::Formula}::clone]:
+    Source: 'examples/src/dh/temporal.rs', lines 146:9-146:14
+    Visibility: public -/
+def dh.temporal.Formula.Insts.CoreCloneClone.clone
+  (self : dh.temporal.Formula) : RustM dh.temporal.Formula := do
+  match self with
+  | dh.temporal.Formula.True => ok dh.temporal.Formula.True
+  | dh.temporal.Formula.Atom __self_0 =>
+    let a ← dh.temporal.Atom.Insts.CoreCloneClone.clone __self_0
+    ok (dh.temporal.Formula.Atom a)
+  | dh.temporal.Formula.Not __self_0 =>
+    let f ← dh.temporal.Formula.Insts.CoreCloneClone.clone __self_0
+    ok (dh.temporal.Formula.Not f)
+  | dh.temporal.Formula.And __self_0 __self_1 =>
+    let f ← dh.temporal.Formula.Insts.CoreCloneClone.clone __self_0
+    let f1 ← dh.temporal.Formula.Insts.CoreCloneClone.clone __self_1
+    ok (dh.temporal.Formula.And f f1)
+  | dh.temporal.Formula.Next __self_0 =>
+    let f ← dh.temporal.Formula.Insts.CoreCloneClone.clone __self_0
+    ok (dh.temporal.Formula.Next f)
+  | dh.temporal.Formula.Until __self_0 __self_1 =>
+    let f ← dh.temporal.Formula.Insts.CoreCloneClone.clone __self_0
+    let f1 ← dh.temporal.Formula.Insts.CoreCloneClone.clone __self_1
+    ok (dh.temporal.Formula.Until f f1)
+partial_fixpoint
+
+/-- Trait implementation: [examples::dh::temporal::{impl core::clone::Clone for examples::dh::temporal::Formula}]
+    Source: 'examples/src/dh/temporal.rs', lines 146:9-146:14 -/
+@[reducible]
+def dh.temporal.Formula.Insts.CoreCloneClone : core.clone.Clone
+  dh.temporal.Formula := {
+  clone := dh.temporal.Formula.Insts.CoreCloneClone.clone
+}
+
+/-- [examples::dh::temporal::atom]:
+    Source: 'examples/src/dh/temporal.rs', lines 160:0-162:1
+    Visibility: public -/
+def dh.temporal.atom (a : dh.temporal.Atom) : RustM dh.temporal.Formula := do
+  ok (dh.temporal.Formula.Atom a)
+
+/-- [examples::dh::temporal::not]:
+    Source: 'examples/src/dh/temporal.rs', lines 163:0-165:1
+    Visibility: public -/
+def dh.temporal.not (f : dh.temporal.Formula) : RustM dh.temporal.Formula := do
+  ok (dh.temporal.Formula.Not f)
+
+/-- [examples::dh::temporal::and]:
+    Source: 'examples/src/dh/temporal.rs', lines 166:0-168:1
+    Visibility: public -/
+def dh.temporal.and
+  (f : dh.temporal.Formula) (g : dh.temporal.Formula) :
+  RustM dh.temporal.Formula
+  := do
+  ok (dh.temporal.Formula.And f g)
+
+/-- [examples::dh::temporal::or]:
+    Source: 'examples/src/dh/temporal.rs', lines 169:0-171:1
+    Visibility: public -/
+def dh.temporal.or
+  (f : dh.temporal.Formula) (g : dh.temporal.Formula) :
+  RustM dh.temporal.Formula
+  := do
+  let f1 ← dh.temporal.not f
+  let f2 ← dh.temporal.not g
+  let f3 ← dh.temporal.and f1 f2
+  dh.temporal.not f3
+
+/-- [examples::dh::temporal::implies]:
+    Source: 'examples/src/dh/temporal.rs', lines 172:0-174:1
+    Visibility: public -/
+def dh.temporal.implies
+  (f : dh.temporal.Formula) (g : dh.temporal.Formula) :
+  RustM dh.temporal.Formula
+  := do
+  let f1 ← dh.temporal.not g
+  let f2 ← dh.temporal.and f f1
+  dh.temporal.not f2
+
+/-- [examples::dh::temporal::until]:
+    Source: 'examples/src/dh/temporal.rs', lines 175:0-177:1
+    Visibility: public -/
+def dh.temporal.until
+  (f : dh.temporal.Formula) (g : dh.temporal.Formula) :
+  RustM dh.temporal.Formula
+  := do
+  ok (dh.temporal.Formula.Until f g)
+
+/-- [examples::dh::temporal::eventually]:
+    Source: 'examples/src/dh/temporal.rs', lines 179:0-181:1
+    Visibility: public -/
+def dh.temporal.eventually
+  (f : dh.temporal.Formula) : RustM dh.temporal.Formula := do
+  dh.temporal.until dh.temporal.Formula.True f
+
+/-- [examples::dh::temporal::always]:
+    Source: 'examples/src/dh/temporal.rs', lines 183:0-185:1
+    Visibility: public -/
+def dh.temporal.always
+  (f : dh.temporal.Formula) : RustM dh.temporal.Formula := do
+  let f1 ← dh.temporal.not f
+  let f2 ← dh.temporal.eventually f1
+  dh.temporal.not f2
+
+/-- [examples::dh::temporal::weak_until]:
+    Source: 'examples/src/dh/temporal.rs', lines 187:0-189:1
+    Visibility: public -/
+def dh.temporal.weak_until
+  (f : dh.temporal.Formula) (g : dh.temporal.Formula) :
+  RustM dh.temporal.Formula
+  := do
+  let f1 ← dh.temporal.Formula.Insts.CoreCloneClone.clone f
+  let f2 ← dh.temporal.until f1 g
+  let f3 ← dh.temporal.always f
+  dh.temporal.or f2 f3
+
+mutual
+
+/-- [examples::dh::temporal::sat]: loop 0:
+    Source: 'examples/src/dh/temporal.rs', lines 205:12-213:13
+    Visibility: public -/
+@[rust_loop]
+def dh.temporal.sat_loop
+  (run : dh.temporal.Run) (schedule : Slice dh.temporal.Step)
+  (last : Std.Usize) (f : dh.temporal.Formula) (g : dh.temporal.Formula)
+  (j : Std.Usize) :
+  RustM Bool
+  := do
+  let b ← dh.temporal.sat run schedule j g
+  if b
+  then ok true
+  else
+    let b1 ← dh.temporal.sat run schedule j f
+    if b1
+    then
+      if j >= last
+      then ok false
+      else let j1 ← j + 1#usize
+           dh.temporal.sat_loop run schedule last f g j1
+    else ok false
+partial_fixpoint
+
+/-- [examples::dh::temporal::sat]:
+    Source: 'examples/src/dh/temporal.rs', lines 194:0-216:1
+    Visibility: public -/
+def dh.temporal.sat
+  (run : dh.temporal.Run) (schedule : Slice dh.temporal.Step) (i : Std.Usize)
+  (f : dh.temporal.Formula) :
+  RustM Bool
+  := do
+  let last := Slice.len schedule
+  let i1 ← if i < last
+             then ok i
+             else ok last
+  match f with
+  | dh.temporal.Formula.True => ok true
+  | dh.temporal.Formula.Atom a =>
+    let s ← dh.temporal.state run schedule i1
+    dh.temporal.observe s a
+  | dh.temporal.Formula.Not f1 =>
+    let b ← dh.temporal.sat run schedule i1 f1
+    ok (¬ b)
+  | dh.temporal.Formula.And f1 g =>
+    let b ← dh.temporal.sat run schedule i1 f1
+    if b
+    then dh.temporal.sat run schedule i1 g
+    else ok false
+  | dh.temporal.Formula.Next f1 =>
+    let last1 ← if i1 < last
+                  then i1 + 1#usize
+                  else ok last
+    dh.temporal.sat run schedule last1 f1
+  | dh.temporal.Formula.Until f1 g =>
+    dh.temporal.sat_loop run schedule last f1 g i1
+partial_fixpoint
+
+end
+
+/-- [examples::dh::temporal::agreement]:
+    Source: 'examples/src/dh/temporal.rs', lines 221:0-230:1
+    Visibility: public -/
+def dh.temporal.agreement
+  (a : Std.U32) (b : Std.U32) (schedule : Slice dh.temporal.Step) :
+  RustM Bool
+  := do
+  let f ← dh.temporal.atom dh.temporal.Atom.AliceDone
+  let f1 ← dh.temporal.atom dh.temporal.Atom.BobDone
+  let both_done ← dh.temporal.and f f1
+  let f2 ← dh.temporal.atom dh.temporal.Atom.KeysAgree
+  let f3 ← dh.temporal.implies both_done f2
+  let f4 ← dh.temporal.always f3
+  dh.temporal.sat { a, b } schedule 0#usize f4
+
+/-- [examples::dh::temporal::bob_first]:
+    Source: 'examples/src/dh/temporal.rs', lines 235:0-243:1
+    Visibility: public -/
+def dh.temporal.bob_first
+  (a : Std.U32) (b : Std.U32) (schedule : Slice dh.temporal.Step) :
+  RustM Bool
+  := do
+  let f ← dh.temporal.atom dh.temporal.Atom.AliceDone
+  let f1 ← dh.temporal.not f
+  let f2 ← dh.temporal.atom dh.temporal.Atom.BobDone
+  let f3 ← dh.temporal.weak_until f1 f2
+  dh.temporal.sat { a, b } schedule 0#usize f3
+
+/-- [examples::dh::temporal::secret_until_response]:
+    Source: 'examples/src/dh/temporal.rs', lines 249:0-257:1
+    Visibility: public -/
+def dh.temporal.secret_until_response
+  (a : Std.U32) (b : Std.U32) (schedule : Slice dh.temporal.Step) :
+  RustM Bool
+  := do
+  let f ← dh.temporal.atom dh.temporal.Atom.AttackerHasKey
+  let f1 ← dh.temporal.not f
+  let f2 ← dh.temporal.atom dh.temporal.Atom.BobDone
+  let f3 ← dh.temporal.weak_until f1 f2
+  dh.temporal.sat { a, b } schedule 0#usize f3
+
+/-- [examples::dh::temporal::leak]:
+    Source: 'examples/src/dh/temporal.rs', lines 262:0-270:1
+    Visibility: public -/
+def dh.temporal.leak
+  (a : Std.U32) (b : Std.U32) (schedule : Slice dh.temporal.Step) :
+  RustM Bool
+  := do
+  let f ← dh.temporal.atom dh.temporal.Atom.AttackerHasKey
+  let f1 ← dh.temporal.atom dh.temporal.Atom.KeyLeaked
+  let f2 ← dh.temporal.implies f f1
+  let f3 ← dh.temporal.always f2
+  dh.temporal.sat { a, b } schedule 0#usize f3
+
 /-- [examples::merkle::lawful_hash::{impl core::ops::function::Fn<((Clause0_Digest, Clause0_Digest),), hax_lib::prop::Prop> for examples::merkle::lawful_hash::{closure#4}<H, Clause0_Digest>}::call]:
     Source: 'examples/src/merkle.rs', lines 38:25-40:5 -/
 def merkle.lawful_hash.closure_4.Insts.CoreOpsFunctionFnTuplePairProp.call

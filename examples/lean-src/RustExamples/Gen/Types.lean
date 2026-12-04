@@ -28,6 +28,82 @@ namespace examples
 @[reducible, rust_type "core::marker::PhantomData"]
 def core.marker.PhantomData (T : Type _) := Unit
 
+/-- [examples::dh::symbolic::Term]
+    Source: 'examples/src/dh/symbolic.rs', lines 28:0-38:1
+    Visibility: public -/
+@[discriminant isize]
+inductive dh.symbolic.Term where
+| Name : Std.U8 → dh.symbolic.Term
+| Generator : dh.symbolic.Term
+| Exp : dh.symbolic.Term → Std.U8 → dh.symbolic.Term
+| Pair : dh.symbolic.Term → dh.symbolic.Term → dh.symbolic.Term
+| Enc : dh.symbolic.Term → dh.symbolic.Term → dh.symbolic.Term
+
+/-- [examples::dh::symbolic::Recipe]
+    Source: 'examples/src/dh/symbolic.rs', lines 88:0-104:1
+    Visibility: public -/
+@[discriminant isize]
+inductive dh.symbolic.Recipe where
+| Observe : Std.Usize → dh.symbolic.Recipe
+| Name : Std.U8 → dh.symbolic.Recipe
+| Generator : dh.symbolic.Recipe
+| Pair : dh.symbolic.Recipe → dh.symbolic.Recipe → dh.symbolic.Recipe
+| First : dh.symbolic.Recipe → dh.symbolic.Recipe
+| Second : dh.symbolic.Recipe → dh.symbolic.Recipe
+| Encrypt : dh.symbolic.Recipe → dh.symbolic.Recipe → dh.symbolic.Recipe
+| Decrypt : dh.symbolic.Recipe → dh.symbolic.Recipe → dh.symbolic.Recipe
+| Exp : dh.symbolic.Recipe → dh.symbolic.Recipe → dh.symbolic.Recipe
+
+/-- [examples::dh::temporal::Step]
+    Source: 'examples/src/dh/temporal.rs', lines 21:0-31:1
+    Visibility: public -/
+@[discriminant isize]
+inductive dh.temporal.Step where
+| AliceSend : dh.temporal.Step
+| BobRespond : dh.temporal.Step
+| AliceFinish : dh.temporal.Step
+| Eavesdrop : dh.temporal.Step
+
+/-- [examples::dh::temporal::State]
+    Source: 'examples/src/dh/temporal.rs', lines 35:0-41:1
+    Visibility: public -/
+structure dh.temporal.State where
+  to_bob : Option Std.U64
+  to_alice : Option Std.U64
+  alice_key : Option Std.U64
+  bob_key : Option Std.U64
+  attacker_key : Option Std.U64
+
+/-- [examples::dh::temporal::Run]
+    Source: 'examples/src/dh/temporal.rs', lines 90:0-93:1
+    Visibility: public -/
+structure dh.temporal.Run where
+  a : Std.U32
+  b : Std.U32
+
+/-- [examples::dh::temporal::Atom]
+    Source: 'examples/src/dh/temporal.rs', lines 109:0-118:1
+    Visibility: public -/
+@[discriminant isize]
+inductive dh.temporal.Atom where
+| AliceDone : dh.temporal.Atom
+| BobDone : dh.temporal.Atom
+| KeysAgree : dh.temporal.Atom
+| AttackerHasKey : dh.temporal.Atom
+| KeyLeaked : dh.temporal.Atom
+
+/-- [examples::dh::temporal::Formula]
+    Source: 'examples/src/dh/temporal.rs', lines 148:0-158:1
+    Visibility: public -/
+@[discriminant isize]
+inductive dh.temporal.Formula where
+| True : dh.temporal.Formula
+| Atom : dh.temporal.Atom → dh.temporal.Formula
+| Not : dh.temporal.Formula → dh.temporal.Formula
+| And : dh.temporal.Formula → dh.temporal.Formula → dh.temporal.Formula
+| Next : dh.temporal.Formula → dh.temporal.Formula
+| Until : dh.temporal.Formula → dh.temporal.Formula → dh.temporal.Formula
+
 /-- Trait declaration: [examples::merkle::Hash]
     Source: 'examples/src/merkle.rs', lines 16:0-22:1
     Visibility: public -/

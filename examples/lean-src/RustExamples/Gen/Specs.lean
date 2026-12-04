@@ -147,4 +147,105 @@ def
   (merkle_authentication.client_authentication.post ExecutionInst
   corecmpPartialEqInst actions server element time res).holds ⦄
 
+
+/-- [examples::dh::arith::key_recovery::post]:
+    Source: 'examples/src/dh/arith.rs', lines 76:16-76:49 -/
+@[reducible]
+def dh.arith.key_recovery.post
+  (a : Std.U32) (b : Std.U32) (result : Bool) : RustM Bool := do
+  ok result
+
+def dh.arith.key_recovery.spec (a : Std.U32) (b : Std.U32) : Prop :=
+  dh.arith.key_recovery a b
+  ⦃ res => (dh.arith.key_recovery.post a b res).holds ⦄
+
+
+/-- [examples::dh::arith::agreement::post]:
+    Source: 'examples/src/dh/arith.rs', lines 86:16-86:49 -/
+@[reducible]
+def dh.arith.agreement.post
+  (a : Std.U32) (b : Std.U32) (result : Bool) : RustM Bool := do
+  ok result
+
+def dh.arith.agreement.spec (a : Std.U32) (b : Std.U32) : Prop :=
+  dh.arith.agreement a b
+  ⦃ res => (dh.arith.agreement.post a b res).holds ⦄
+
+
+/-- [examples::dh::symbolic::secrecy::post]:
+    Source: 'examples/src/dh/symbolic.rs', lines 172:16-172:49 -/
+@[reducible]
+def dh.symbolic.secrecy.post
+  (recipe : dh.symbolic.Recipe) (result : Bool) : RustM Bool := do
+  ok result
+
+def dh.symbolic.secrecy.spec (recipe : dh.symbolic.Recipe) : Prop :=
+  dh.symbolic.secrecy recipe
+  ⦃ res => (dh.symbolic.secrecy.post recipe res).holds ⦄
+
+
+/-- [examples::dh::temporal::agreement::post]:
+    Source: 'examples/src/dh/temporal.rs', lines 220:16-220:49 -/
+@[reducible]
+def dh.temporal.agreement.post
+  (a : Std.U32) (b : Std.U32) (schedule : Slice dh.temporal.Step)
+  (result : Bool) :
+  RustM Bool
+  := do
+  ok result
+
+def dh.temporal.agreement.spec (a : Std.U32) (b : Std.U32)
+  (schedule : Slice dh.temporal.Step) : Prop :=
+  dh.temporal.agreement a b schedule
+  ⦃ res => (dh.temporal.agreement.post a b schedule res).holds ⦄
+
+
+/-- [examples::dh::temporal::bob_first::post]:
+    Source: 'examples/src/dh/temporal.rs', lines 234:16-234:49 -/
+@[reducible]
+def dh.temporal.bob_first.post
+  (a : Std.U32) (b : Std.U32) (schedule : Slice dh.temporal.Step)
+  (result : Bool) :
+  RustM Bool
+  := do
+  ok result
+
+def dh.temporal.bob_first.spec (a : Std.U32) (b : Std.U32)
+  (schedule : Slice dh.temporal.Step) : Prop :=
+  dh.temporal.bob_first a b schedule
+  ⦃ res => (dh.temporal.bob_first.post a b schedule res).holds ⦄
+
+
+/-- [examples::dh::temporal::secret_until_response::post]:
+    Source: 'examples/src/dh/temporal.rs', lines 248:16-248:49 -/
+@[reducible]
+def dh.temporal.secret_until_response.post
+  (a : Std.U32) (b : Std.U32) (schedule : Slice dh.temporal.Step)
+  (result : Bool) :
+  RustM Bool
+  := do
+  ok result
+
+def dh.temporal.secret_until_response.spec (a : Std.U32) (b : Std.U32)
+  (schedule : Slice dh.temporal.Step) : Prop :=
+  dh.temporal.secret_until_response a b schedule
+  ⦃ res => (dh.temporal.secret_until_response.post a b schedule res).holds
+  ⦄
+
+
+/-- [examples::dh::temporal::leak::post]:
+    Source: 'examples/src/dh/temporal.rs', lines 261:16-261:49 -/
+@[reducible]
+def dh.temporal.leak.post
+  (a : Std.U32) (b : Std.U32) (schedule : Slice dh.temporal.Step)
+  (result : Bool) :
+  RustM Bool
+  := do
+  ok result
+
+def dh.temporal.leak.spec (a : Std.U32) (b : Std.U32)
+  (schedule : Slice dh.temporal.Step) : Prop :=
+  dh.temporal.leak a b schedule
+  ⦃ res => (dh.temporal.leak.post a b schedule res).holds ⦄
+
 end examples
